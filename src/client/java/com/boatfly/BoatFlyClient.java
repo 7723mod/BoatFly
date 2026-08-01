@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -22,7 +23,7 @@ import org.slf4j.LoggerFactory;
 public class BoatFlyClient implements ClientModInitializer {
 
     public static final Logger LOGGER = LoggerFactory.getLogger("BoatFly");
-    public static final String MOD_ID = "boatfly";
+    public static final String MOD_ID = BoatFly.MOD_ID;
 
     private static KeyMapping boatFlightKey;
     private static KeyMapping increaseSpeedKey;
@@ -31,6 +32,8 @@ public class BoatFlyClient implements ClientModInitializer {
     private static boolean isBoatFlyEnabled = false;
     private static double boatSpeedMultiplier = 1.0;
     private static double currentBoatVelocity = 8.0;
+    // 由 NyaEaMc /boatspeed 推送；非 null 時，玩家端快捷鍵與本地指令都不能覆寫。
+    private static Double serverForcedSpeed;
 
     private static final double DEFAULT_SPEED = 8.0;
     private static final double SPEED_INCREMENT = 1.0;
@@ -66,6 +69,8 @@ public class BoatFlyClient implements ClientModInitializer {
 
         // 註冊用戶 Tick 事件監聽
         ClientTickEvents.END_CLIENT_TICK.register(this::onClientTick);
+        ClientPlayNetworking.registerGlobalReceiver(BoatSpeedPayload.TYPE, (payload, context) ->
+                context.client().execute(() -> applyServerSpeed(payload.speed())));
         // 註冊用戶端指令 (使用 Fabric API v2)
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             LiteralArgumentBuilder<FabricClientCommandSource> command = ClientCommands.literal("boatspeed")
@@ -91,6 +96,10 @@ public class BoatFlyClient implements ClientModInitializer {
         // 確保玩家實例存在，否則不執行
         if (client.player == null) return;
 
+        if (serverForcedSpeed != null && currentBoatVelocity != serverForcedSpeed) {
+            changeSpeed(serverForcedSpeed);
+        }
+
         // 檢測開關按鍵是否被按下
         while (boatFlightKey.consumeClick()) {
             isBoatFlyEnabled = !isBoatFlyEnabled;
@@ -107,12 +116,14 @@ public class BoatFlyClient implements ClientModInitializer {
 
         // 處理增加速度按鍵
         while (increaseSpeedKey.consumeClick()) {
+            if (serverForcedSpeed != null) continue;
             changeSpeed(currentBoatVelocity + SPEED_INCREMENT);
             client.player.sendSystemMessage(Component.translatable("message." + MOD_ID + ".speed_changed", String.format("%.2f", currentBoatVelocity)));
         }
 
         // 處理降低速度按鍵
         while (decreaseSpeedKey.consumeClick()) {
+            if (serverForcedSpeed != null) continue;
             if (currentBoatVelocity > MIN_SPEED) {
                 changeSpeed(currentBoatVelocity + SPEED_DECREMENT);
                 client.player.sendSystemMessage(Component.translatable("message." + MOD_ID + ".speed_changed", String.format("%.2f", currentBoatVelocity)));
@@ -141,6 +152,17 @@ public class BoatFlyClient implements ClientModInitializer {
         currentBoatVelocity = Math.max(MIN_SPEED, newSpeed);
         boatSpeedMultiplier = calculateMultiplier(currentBoatVelocity);
         LOGGER.info("Boat speed set to {} b/s, multiplier is {}.", String.format("%.2f", currentBoatVelocity), String.format("%.5f", boatSpeedMultiplier));
+    }
+
+    private static void applyServerSpeed(double speed) {
+        if (speed < 0.1D || speed > 50.0D) return;
+        serverForcedSpeed = speed;
+        changeSpeed(speed);
+        Minecraft client = Minecraft.getInstance();
+        if (client.player != null) {
+            client.player.sendSystemMessage(Component.translatable(
+                    "message." + MOD_ID + ".speed_changed", String.format("%.2f", speed)));
+        }
     }
 
     private double calculateMultiplier(double velocity) {
