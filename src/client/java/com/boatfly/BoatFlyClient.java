@@ -16,9 +16,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.lang.reflect.Field;
 
 public class BoatFlyClient implements ClientModInitializer {
 
@@ -47,23 +48,20 @@ public class BoatFlyClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        // 註冊按鍵綁定
+        // 註冊按鍵綁定 (執行期自適應 26.x 鍵碼，防止編譯期常數固化導致跨版本失靈)
         boatFlightKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key." + MOD_ID + ".toggle_fly",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_B,
+                resolveKey("KEY_B", 66),
                 KEY_CATEGORY
         ));
         increaseSpeedKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key." + MOD_ID + ".increase_speed",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_I,
+                resolveKey("KEY_I", 73),
                 KEY_CATEGORY
         ));
         decreaseSpeedKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key." + MOD_ID + ".decrease_speed",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_O,
+                resolveKey("KEY_O", 79),
                 KEY_CATEGORY
         ));
 
@@ -90,6 +88,16 @@ public class BoatFlyClient implements ClientModInitializer {
                             }));
             dispatcher.register(command);
         });
+    }
+
+    private static int resolveKey(String fieldName, int fallback) {
+        try {
+            Field field = InputConstants.class.getField(fieldName);
+            return field.getInt(null);
+        } catch (Throwable t) {
+            LOGGER.warn("Failed to resolve keycode for {}, falling back to {}", fieldName, fallback, t);
+            return fallback;
+        }
     }
 
     private void onClientTick(Minecraft client) {
@@ -148,7 +156,7 @@ public class BoatFlyClient implements ClientModInitializer {
         }
     }
 
-    private void changeSpeed(double newSpeed) {
+    private static void changeSpeed(double newSpeed) {
         currentBoatVelocity = Math.max(MIN_SPEED, newSpeed);
         boatSpeedMultiplier = calculateMultiplier(currentBoatVelocity);
         LOGGER.info("Boat speed set to {} b/s, multiplier is {}.", String.format("%.2f", currentBoatVelocity), String.format("%.5f", boatSpeedMultiplier));
@@ -165,7 +173,7 @@ public class BoatFlyClient implements ClientModInitializer {
         }
     }
 
-    private double calculateMultiplier(double velocity) {
+    private static double calculateMultiplier(double velocity) {
         // f(v) = (-5.33893 * (ln(v - 8 + 11.9072))^(-3.31832) + 1.26253)^(0.470998)
         if (velocity <= 0) return 0;
 

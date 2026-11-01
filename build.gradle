@@ -11,7 +11,8 @@ base {
 }
 
 repositories {
-    maven { url "https://maven.shedaniel.me/" }
+	maven { url "https://maven.shedaniel.me/" }
+	maven { url "https://bmclapi2.bangbang93.com/maven" }
 	// Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
 	// See https://docs.gradle.org/current/userguide/declaring_repositories.html
 	// for more information about repositories.
