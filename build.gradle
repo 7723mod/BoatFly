@@ -22,7 +22,7 @@ loom {
     splitEnvironmentSourceSets()
 
 	mods {
-		"modid" {
+		"boatfly" {
 			sourceSet sourceSets.main
 			sourceSet sourceSets.client
 		}
