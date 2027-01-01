@@ -1,6 +1,6 @@
 package com.boatfly;
 
-import com.mojang.brigadier.arguments.FloatArgumentType;
+import net.minecraft.commands.arguments.FloatArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
@@ -78,9 +78,9 @@ public class BoatFlyClient implements ClientModInitializer {
                                 context.getSource().sendFeedback(Component.translatable("message." + MOD_ID + ".speed_changed", String.format("%.2f", currentBoatVelocity)));
                                 return 1;
                             }))
-                    .then(ClientCommands.argument("speed", FloatArgumentType.floatArg((float) MIN_SPEED))
+                    .then(ClientCommands.argument("speed", FloatArgument.floatArg((float) MIN_SPEED))
                             .executes(context -> {
-                                float speedValue = FloatArgumentType.getFloat(context, "speed");
+                                float speedValue = FloatArgument.getFloat(context, "speed");
                                 changeSpeed(speedValue);
                                 // 發送反饋訊息給玩家
                                 context.getSource().sendFeedback(Component.translatable("message." + MOD_ID + ".speed_changed", String.format("%.2f", currentBoatVelocity)));
